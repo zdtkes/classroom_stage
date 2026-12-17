@@ -1,0 +1,1740 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>ClassCast-RJ45 跨平台 WebRTC 投影舞台 v2.0</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --panel: #111827;
+    --panel-2: #1e293b;
+    --border: #334155;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --danger: #ef4444;
+    --ok: #10b981;
+    --warn: #f59e0b;
+    --slot-1: #38bdf8;
+    --slot-2: #a78bfa;
+    --slot-3: #34d399;
+    --slot-4: #fb923c;
+  }
+  body.light {
+    --bg: #e2e8f0;
+    --panel: #ffffff;
+    --panel-2: #f1f5f9;
+    --border: #cbd5e1;
+    --text: #0f172a;
+    --muted: #475569;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; height: 100%; font-family: "Microsoft JhengHei", "Noto Sans TC", system-ui, sans-serif; background: var(--bg); color: var(--text); overflow: hidden; }
+  button, input, select, textarea { font-family: inherit; }
+
+  /* ===== STAGE MODE ===== */
+  #stageApp { display: flex; flex-direction: column; height: 100%; width: 100%; }
+  .topbar {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    padding: 7px 12px; background: var(--panel); border-bottom: 1px solid var(--border);
+    z-index: 30; flex-shrink: 0;
+  }
+  body.fullscreen-clean .topbar { display: none; }
+  .brand { display: flex; align-items: center; gap: 7px; font-weight: 800; font-size: 14px; margin-right: 2px; }
+  .brand-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .brand-dot.warn { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+  .brand-dot.err { background: var(--danger); box-shadow: 0 0 8px var(--danger); }
+  .pill-input {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 7px; padding: 5px 9px; font-size: 13px; width: 112px;
+  }
+  .room-badge {
+    display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px;
+    border-radius: 7px; background: var(--panel-2); border: 1px solid var(--border);
+    font-family: Consolas, monospace; font-size: 13px; font-weight: 700; letter-spacing: 1px;
+  }
+  .seg-group {
+    display: inline-flex; background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 2px; gap: 2px;
+  }
+  .seg-btn {
+    border: none; background: transparent; color: var(--muted); border-radius: 6px;
+    padding: 4px 8px; font-size: 12px; font-weight: 700; cursor: pointer; transition: 0.15s;
+  }
+  .seg-btn:hover { color: var(--text); }
+  .seg-btn.active { background: #0284c7; color: #fff; }
+  .tb-btn {
+    border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+    border-radius: 7px; padding: 5px 9px; font-size: 12px; font-weight: 600;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 4px; transition: 0.15s;
+  }
+  .tb-btn:hover { border-color: var(--accent); }
+  .tb-btn.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
+  .tb-btn.primary { background: #0284c7; border-color: #0284c7; color: #fff; }
+  .tb-btn.primary:hover { background: #0369a1; }
+  .tb-btn.warn-on { background: #d97706; border-color: #fbbf24; color: #fff; }
+  .spacer { flex: 1; }
+  .status-pill { font-size: 12px; color: var(--muted); font-weight: 600; white-space: nowrap; }
+
+  /* Approval bar */
+  #approvalBar {
+    display: none; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 7px 14px; background: #451a03; border-bottom: 1px solid #f59e0b; color: #fef3c7; font-size: 13px; z-index: 29;
+  }
+  #approvalBar.show { display: flex; }
+  .appr-item {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(0,0,0,0.28); padding: 4px 10px; border-radius: 999px; border: 1px solid #f59e0b;
+  }
+  .appr-item button { border: none; border-radius: 999px; padding: 3px 9px; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .btn-allow { background: #10b981; color: #fff; }
+  .btn-deny { background: #ef4444; color: #fff; }
+
+  /* Stage Grid */
+  #stageWrap { position: relative; flex: 1; overflow: hidden; background: #020617; }
+  body.light #stageWrap { background: #cbd5e1; }
+  #grid {
+    width: 100%; height: 100%; display: grid; gap: 6px; padding: 6px;
+    grid-template-columns: 1fr; grid-template-rows: 1fr;
+  }
+  #grid.layout-2 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr; }
+  #grid.layout-4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+
+  .slot {
+    position: relative; background: #0f172a; border: 2px solid var(--border);
+    border-radius: 10px; overflow: hidden; display: flex; flex-direction: column;
+    min-width: 0; min-height: 0;
+  }
+  .slot[data-slot="0"] { --sc: var(--slot-1); }
+  .slot[data-slot="1"] { --sc: var(--slot-2); }
+  .slot[data-slot="2"] { --sc: var(--slot-3); }
+  .slot[data-slot="3"] { --sc: var(--slot-4); }
+  .slot.connected { border-color: var(--sc); }
+  .slot.hidden { display: none; }
+
+  .slot-hdr {
+    display: flex; align-items: center; gap: 6px; padding: 5px 8px;
+    background: rgba(15, 23, 42, 0.88); color: #f8fafc; font-size: 12px;
+    border-bottom: 1px solid rgba(255,255,255,0.08); z-index: 5; flex-shrink: 0;
+  }
+  body.fullscreen-clean .slot-hdr { opacity: 0; transition: opacity 0.2s; }
+  body.fullscreen-clean .slot:hover .slot-hdr { opacity: 1; }
+  .slot-tag {
+    width: 20px; height: 20px; border-radius: 5px; display: inline-flex;
+    align-items: center; justify-content: center; font-weight: 800; color: #0f172a;
+    background: var(--sc); flex-shrink: 0; font-size: 11.5px;
+  }
+  .slot-name {
+    font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    max-width: 150px; cursor: pointer;
+  }
+  .slot-hud {
+    font-family: Consolas, monospace; font-size: 11px; color: #cbd5e1;
+    background: rgba(2,6,23,0.65); padding: 2px 6px; border-radius: 4px; display: none;
+  }
+  body.show-hud .slot.connected .slot-hud { display: inline-block; }
+  .slot-btns { margin-left: auto; display: flex; gap: 3px; }
+  .ic-btn {
+    border: none; background: rgba(255,255,255,0.1); color: #f1f5f9;
+    border-radius: 5px; padding: 3px 6px; font-size: 11.5px; cursor: pointer;
+  }
+  .ic-btn:hover { background: rgba(255,255,255,0.22); }
+  .ic-btn.muted { background: #dc2626; color: #fff; }
+  .ic-btn.on { background: #0284c7; color: #fff; }
+  .ic-btn.danger:hover { background: #dc2626; }
+
+  .slot-body { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; min-height: 0; }
+  .slot video {
+    width: 100%; height: 100%; object-fit: contain; background: #000;
+    transition: transform 0.2s ease;
+  }
+  .slot.fill-mode video { object-fit: cover; }
+  .slot-empty {
+    text-align: center; color: #64748b; padding: 16px; user-select: none;
+  }
+  .slot-empty .big { font-size: 15px; font-weight: 700; color: #94a3b8; margin-bottom: 6px; }
+  .slot-empty .hint { font-size: 12px; line-height: 1.6; }
+  .slot.connected .slot-empty { display: none; }
+  .slot:not(.connected) video { display: none; }
+
+  /* Annotation canvas */
+  #inkCanvas {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    z-index: 15; pointer-events: none; touch-action: none;
+  }
+  #inkCanvas.drawing { pointer-events: auto; cursor: crosshair; }
+
+  /* Floating Toolbars (Left: Recorder, Right: Pen) */
+  .side-tab {
+    position: absolute; top: 50%; transform: translateY(-50%); z-index: 25;
+    display: flex; align-items: center;
+  }
+  .side-tab.left { left: 0; }
+  .side-tab.right { right: 0; flex-direction: row-reverse; }
+  .tab-handle {
+    writing-mode: vertical-rl; text-orientation: upright; letter-spacing: 3px;
+    padding: 12px 7px; font-size: 12.5px; font-weight: 800; color: #fff;
+    border: none; cursor: pointer; box-shadow: 0 6px 20px rgba(0,0,0,0.45);
+  }
+  .side-tab.left .tab-handle { background: #dc2626; border-radius: 0 10px 10px 0; }
+  .side-tab.right .tab-handle { background: #0284c7; border-radius: 10px 0 0 10px; }
+  .drawer {
+    display: none; flex-direction: column; gap: 8px; padding: 10px;
+    background: rgba(15, 23, 42, 0.94); border: 1px solid var(--border);
+    color: #f8fafc; box-shadow: 0 12px 32px rgba(0,0,0,0.55); width: 214px;
+    backdrop-filter: blur(8px);
+  }
+  .side-tab.left .drawer { border-radius: 0 10px 10px 0; border-left: none; }
+  .side-tab.right .drawer { border-radius: 10px 0 0 10px; border-right: none; width: 194px; }
+  .side-tab.open .drawer { display: flex; }
+
+  .drawer h4 { margin: 0; font-size: 12.5px; color: #cbd5e1; border-bottom: 1px solid #334155; padding-bottom: 4px; }
+  .tool-row { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .tool-btn {
+    border: 1px solid #334155; background: #1e293b; color: #e2e8f0;
+    border-radius: 6px; padding: 6px 4px; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .tool-btn.sel { background: #0284c7; border-color: #38bdf8; color: #fff; }
+  .tool-btn.rec-go { background: #dc2626; border-color: #f87171; color: #fff; grid-column: span 2; padding: 8px; }
+  .swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+  .sw {
+    width: 100%; aspect-ratio: 1; border-radius: 50%; border: 2px solid transparent; cursor: pointer;
+  }
+  .sw.sel { border-color: #fff; transform: scale(1.12); box-shadow: 0 0 0 2px #0284c7; }
+  .widths { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+  .drawer select {
+    background: #1e293b; color: #f1f5f9; border: 1px solid #334155;
+    border-radius: 6px; padding: 5px; font-size: 12px; width: 100%;
+  }
+
+  /* Recording Indicator Overlay */
+  #recBorder {
+    position: absolute; inset: 3px; border: 3px dashed #ef4444; border-radius: 10px;
+    pointer-events: none; z-index: 20; display: none;
+  }
+  #recBorder.show { display: block; }
+  #recBadge {
+    position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+    background: rgba(153, 27, 27, 0.92); color: #fff; font-weight: 800; font-size: 13px;
+    padding: 5px 14px; border-radius: 999px; z-index: 26; display: none;
+    pointer-events: none; font-family: Consolas, monospace; letter-spacing: 0.5px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+  }
+  #recBadge.show { display: inline-flex; align-items: center; gap: 6px; }
+
+  /* Modal */
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(2,6,23,0.72); z-index: 60;
+    display: none; align-items: center; justify-content: center; padding: 16px;
+  }
+  .modal-bg.show { display: flex; }
+  .modal {
+    background: var(--panel); color: var(--text); border: 1px solid var(--border);
+    border-radius: 14px; width: 100%; max-width: 560px; max-height: 92vh; overflow: auto;
+    padding: 18px 20px; box-shadow: 0 24px 60px rgba(0,0,0,0.6);
+  }
+  .modal-hdr { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .modal-hdr h3 { margin: 0; font-size: 17px; }
+  .modal-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+  .mtab {
+    flex: 1; padding: 7px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--panel-2); color: var(--text); font-weight: 700; font-size: 13px; cursor: pointer;
+  }
+  .mtab.sel { background: #0284c7; border-color: #38bdf8; color: #fff; }
+  .qr-box {
+    display: flex; flex-direction: column; align-items: center; background: #fff;
+    padding: 14px; border-radius: 12px; margin: 10px auto; width: fit-content;
+  }
+  .warn-banner {
+    background: #fef3c7; color: #78350f; border: 1px solid #f59e0b; border-radius: 8px;
+    padding: 8px 10px; font-size: 12.2px; line-height: 1.45; margin-bottom: 10px;
+  }
+  .info-banner {
+    background: #e0f2fe; color: #0c4a6e; border: 1px solid #38bdf8; border-radius: 8px;
+    padding: 8px 10px; font-size: 12.5px; line-height: 1.5; margin-bottom: 10px;
+  }
+  textarea.sdp {
+    width: 100%; height: 96px; font-family: Consolas, monospace; font-size: 11px;
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 6px; resize: vertical;
+  }
+
+  /* ===== SENDER MODE (MOBILE / LAPTOP) ===== */
+  #senderApp {
+    display: none; height: 100%; overflow-y: auto; padding: 16px;
+    background: linear-gradient(160deg, #0f172a 0%, #1e293b 100%); color: #f8fafc;
+  }
+  .sender-card {
+    max-width: 520px; margin: 0 auto; background: rgba(15, 23, 42, 0.92);
+    border: 1px solid #334155; border-radius: 16px; padding: 18px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+  }
+  .sender-card h2 { margin: 0 0 6px; font-size: 20px; }
+  .sender-field { margin-bottom: 12px; }
+  .sender-field label { display: block; font-size: 12.5px; color: #cbd5e1; margin-bottom: 4px; font-weight: 600; }
+  .sender-field input, .sender-field select {
+    width: 100%; padding: 10px 12px; border-radius: 9px; border: 1px solid #475569;
+    background: #0f172a; color: #f8fafc; font-size: 15px;
+  }
+  .sender-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+  .sbtn {
+    border: none; border-radius: 11px; padding: 13px 10px; font-size: 14.5px; font-weight: 800;
+    cursor: pointer; color: #fff; background: #0284c7;
+  }
+  .sbtn.wide { grid-column: span 2; }
+  .sbtn.alt { background: #7c3aed; }
+  .sbtn.green { background: #059669; }
+  .sbtn.red { background: #dc2626; }
+  .sbtn.gray { background: #334155; }
+  .sbtn:disabled { opacity: 0.45; cursor: not-allowed; }
+  #senderPreview {
+    width: 100%; max-height: 280px; border-radius: 10px; background: #020617;
+    border: 1px solid #334155; object-fit: contain; margin-top: 8px; display: none;
+  }
+  #senderStatus {
+    padding: 9px 12px; border-radius: 8px; background: #1e293b; border: 1px solid #334155;
+    font-size: 13px; margin-bottom: 10px; color: #e2e8f0;
+  }
+  .toast {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+    background: rgba(15,23,42,0.94); color: #fff; padding: 9px 16px; border-radius: 999px;
+    border: 1px solid #38bdf8; font-size: 13px; font-weight: 600; z-index: 80;
+    display: none; box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+  }
+  .toast.show { display: block; }
+  .exit-fs-pill {
+    position: fixed; top: 10px; right: 12px; z-index: 40; display: none;
+    background: rgba(15,23,42,0.75); color: #fff; border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 999px; padding: 5px 12px; font-size: 12px; cursor: pointer;
+  }
+  body.fullscreen-clean .exit-fs-pill { display: inline-block; }
+</style>
+</head>
+<body>
+
+<!-- ==================== STAGE MODE (講台大屏接收端) ==================== -->
+<div id="stageApp">
+  <div class="topbar">
+    <div class="brand">
+      <span id="sigDot" class="brand-dot warn"></span>
+      <span>ClassCast v2.0</span>
+    </div>
+    <input id="classNameInput" class="pill-input" placeholder="教室名稱" title="編輯教室名稱（自動記憶）">
+    <span class="room-badge" title="傳送端連線代碼">
+      <span>房號</span>
+      <span id="roomCodeText">------</span>
+      <button id="btnNewRoom" class="ic-btn" title="產生新房號">↻</button>
+    </span>
+    <span id="connCount" class="status-pill">已連線：0 / 4</span>
+
+    <div class="seg-group" title="一鍵切換最佳解析度與碼率情境（自動帶入 QR 掃碼連結）">
+      <button class="seg-btn active" data-preset="doc" title="1080p@30fps 清晰文字與實物投影 (4.5Mbps)">📄 簡報/實物</button>
+      <button class="seg-btn" data-preset="motion" title="720p@60fps 影片與動態操作 (4.0Mbps)">🎬 動態/影片</button>
+      <button class="seg-btn" data-preset="quad" title="720p@30fps 4台同框低負載 (2.0Mbps)">👥 4台分組</button>
+    </div>
+
+    <div class="spacer"></div>
+    <button id="btnLanFast" class="tb-btn active" title="區網極速直連（略過外網 STUN 逾時等待，配對快 5 倍）">⚡ 區網極速</button>
+    <button id="btnLayoutAuto" class="tb-btn active">自動排版</button>
+    <button id="btnLayout4" class="tb-btn">四格</button>
+    <button id="btnApproval" class="tb-btn" title="開啟後，新連線需經老師允許才能上台">審核：關</button>
+    <button id="btnAutoMute" class="tb-btn active" title="放大單一槽位時自動靜音其他槽位">焦點靜音</button>
+    <button id="btnHud" class="tb-btn">HUD</button>
+    <button id="btnTheme" class="tb-btn">主題</button>
+    <button id="btnDemo" class="tb-btn" title="載入 4 組模擬畫面，方便單機實測排版、畫筆與錄影">測試畫面</button>
+    <button id="btnQr" class="tb-btn primary">QR 掃碼連線</button>
+    <button id="btnFs" class="tb-btn">全螢幕 F11</button>
+  </div>
+
+  <div id="approvalBar">
+    <strong>待核准連線請求：</strong>
+    <div id="approvalList" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
+  </div>
+
+  <div id="stageWrap">
+    <div id="grid"></div>
+    <canvas id="inkCanvas"></canvas>
+    <div id="recBorder"></div>
+    <div id="recBadge">● REC <span id="recTimer">00:00</span></div>
+
+    <!-- Left Floating Recorder Toolbar -->
+    <div id="recDrawer" class="side-tab left">
+      <button id="recTabBtn" class="tab-handle">錄影</button>
+      <div class="drawer">
+        <h4>舞台合成錄影（含筆跡）</h4>
+        <select id="recTarget">
+          <option value="stage">全舞台（多分割＋筆跡）</option>
+          <option value="0">僅槽位 1（晴空藍）</option>
+          <option value="1">僅槽位 2（薰衣草紫）</option>
+          <option value="2">僅槽位 3（薄荷綠）</option>
+          <option value="3">僅槽位 4（蜜桃橘）</option>
+        </select>
+        <select id="recQuality">
+          <option value="1080">1080p 高畫質 (5.5 Mbps)</option>
+          <option value="720" selected>720p 省效能 (3.0 Mbps)</option>
+        </select>
+        <div class="tool-row">
+          <button id="recAudioBtn" class="tool-btn sel" style="grid-column:span 2;">聲音：含未靜音槽位</button>
+          <button id="recStartBtn" class="tool-btn rec-go">開始錄影</button>
+        </div>
+        <div style="font-size:11px;color:#94a3b8;line-height:1.4;">
+          自動選擇最佳格式（MP4 優先，否則 WebM）。單機簡報建議 1080p，4 格同框建議 720p。
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Floating Annotation Toolbar -->
+    <div id="penDrawer" class="side-tab right">
+      <button id="penTabBtn" class="tab-handle">畫筆</button>
+      <div class="drawer">
+        <h4>透明白板批註</h4>
+        <div class="tool-row">
+          <button class="tool-btn sel" data-tool="pointer">游標穿透</button>
+          <button class="tool-btn" data-tool="pen">平滑畫筆</button>
+          <button class="tool-btn" data-tool="highlighter">螢光筆</button>
+          <button class="tool-btn" data-tool="eraser">整筆橡皮</button>
+        </div>
+        <div class="swatches" id="colorSwatches"></div>
+        <div class="widths">
+          <button class="tool-btn" data-width="3">細 3px</button>
+          <button class="tool-btn sel" data-width="6">中 6px</button>
+          <button class="tool-btn" data-width="12">粗 12px</button>
+        </div>
+        <div class="tool-row">
+          <button id="btnUndo" class="tool-btn">復原 Ctrl+Z</button>
+          <button id="btnClearInk" class="tool-btn">清除筆跡</button>
+          <button id="btnSnapStage" class="tool-btn" style="grid-column:span 2;">下載 1080p 含筆跡截圖</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<button id="exitFsBtn" class="exit-fs-pill">退出全螢幕 (Esc)</button>
+
+<!-- QR / Manual SDP Modal -->
+<div id="qrModal" class="modal-bg">
+  <div class="modal">
+    <div class="modal-hdr">
+      <h3>連線傳送端（免裝 App・自動套用最佳畫質）</h3>
+      <button id="btnCloseQr" class="ic-btn" style="padding:5px 10px;font-size:14px;">✕</button>
+    </div>
+    <div class="modal-tabs">
+      <button class="mtab sel" data-mtab="qr">QR 掃碼自動連線</button>
+      <button class="mtab" data-mtab="sdp">離線手動 SDP（免外網）</button>
+    </div>
+    <div id="mtabQr">
+      <div id="httpWarn" class="warn-banner" style="display:none;"></div>
+      <div class="sender-field" style="margin-bottom:8px;">
+        <label style="color:var(--muted);">舞台公開 HTTPS 網址（可改填你的 GitHub Pages 網址）</label>
+        <input id="baseUrlInput" class="pill-input" style="width:100%;" placeholder="https://yourname.github.io/classcast/classroom_stage.html">
+      </div>
+      <div class="qr-box"><canvas id="qrCanvas" width="240" height="240"></canvas></div>
+      <div id="qrPresetTag" style="text-align:center;font-size:12px;color:var(--accent);font-weight:700;margin-bottom:4px;"></div>
+      <div id="joinUrlText" style="font-family:Consolas,monospace;font-size:11.5px;word-break:break-all;text-align:center;color:var(--muted);margin-bottom:10px;"></div>
+      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+        <button id="btnCopyJoin" class="tb-btn primary">複製傳送端連結</button>
+        <button id="btnOpenSenderTab" class="tb-btn">另開傳送端測試</button>
+      </div>
+      <div class="info-banner" style="margin-top:12px;margin-bottom:0;">
+        <strong>iPad / iPhone 提醒：</strong>iOS Safari 限制網頁不能做全系統螢幕鏡像；<strong>全螢幕鏡像請走 AirPlay（投上來AirPlay / UxPlay）</strong>，掃此 QR 可讓 iPad/手機立即變身<strong>「無線後鏡頭實物投影」</strong>，Windows/Chromebook/Android 則可分享螢幕或分頁。
+      </div>
+    </div>
+    <div id="mtabSdp" style="display:none;">
+      <div class="info-banner">
+        <strong>純區網免外部信令伺服器模式：</strong>當校內封鎖 PeerJS WSS 時，可將對方傳送端產生的 <strong>Offer JSON</strong> 貼在下框，產生 <strong>Answer JSON</strong> 回貼即可建立 WebRTC P2P（已啟用 450ms 區網極速收集）。
+      </div>
+      <label style="font-size:12px;color:var(--muted);font-weight:700;">步驟 1：貼上傳送端的 Offer JSON</label>
+      <textarea id="hostOfferIn" class="sdp" placeholder='貼上對方產生的 {"type":"offer",...}'></textarea>
+      <div style="margin:8px 0;">
+        <button id="btnHostAcceptOffer" class="tb-btn primary">步驟 2：建立連線並產生 Answer JSON</button>
+      </div>
+      <label style="font-size:12px;color:var(--muted);font-weight:700;">步驟 3：複製此 Answer JSON 傳回給傳送端貼上</label>
+      <textarea id="hostAnswerOut" class="sdp" readonly placeholder="產生後會顯示在這裡..."></textarea>
+      <div style="margin-top:6px;">
+        <button id="btnCopyHostAnswer" class="tb-btn">複製 Answer JSON</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SENDER MODE (手機／平板／筆電傳送端) ==================== -->
+<div id="senderApp">
+  <div class="sender-card">
+    <h2>ClassCast 無線傳送端 v2.0</h2>
+    <div id="senderStatus">準備連線...</div>
+    <div id="iosHint" class="info-banner" style="display:none;">
+      <strong>偵測到 iOS / iPadOS：</strong>Safari 不支援網頁原生「全螢幕鏡像」。<br>
+      👉 <strong>全螢幕投影</strong>請改用教室 AirPlay（<code>投上來AirPlay</code>）；<br>
+      👉 本頁可直接點下方「<strong>後鏡頭實物投影</strong>」把課本或作品即時投到大屏！
+    </div>
+    <div id="senderHttpWarn" class="warn-banner" style="display:none;">
+      目前非 HTTPS 連線（非 localhost）：瀏覽器會封鎖相機與螢幕擷取權限。請將本頁部署至 GitHub Pages（HTTPS）後再掃碼開啟。
+    </div>
+    <div class="sender-field">
+      <label>裝置顯示名稱（例如：第 3 組平板 / 老師手機）</label>
+      <input id="senderName" placeholder="請輸入名稱">
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      <div class="sender-field">
+        <label>教室房號</label>
+        <input id="senderRoom" placeholder="6 碼房號" style="text-transform:uppercase;font-family:Consolas,monospace;font-weight:700;letter-spacing:1px;">
+      </div>
+      <div class="sender-field">
+        <label>教學情境與最佳畫質</label>
+        <select id="senderPreset">
+          <option value="doc" selected>📄 簡報/實物 (1080p@30・文字銳利)</option>
+          <option value="motion">🎬 動態/影片 (720p@60・高幀流暢)</option>
+          <option value="quad">👥 4台分組 (720p@30・省頻寬穩定)</option>
+        </select>
+      </div>
+    </div>
+    <div class="sender-actions">
+      <button id="btnCamBack" class="sbtn green">後鏡頭實物投影</button>
+      <button id="btnCamFront" class="sbtn">前鏡頭視訊</button>
+      <button id="btnScreen" class="sbtn alt wide">分享螢幕畫面 / 分頁</button>
+      <button id="btnTorch" class="sbtn gray" disabled>補光燈（不支援）</button>
+      <button id="btnFreeze" class="sbtn gray" disabled>凍結畫面 (Space)</button>
+      <button id="btnSenderMute" class="sbtn gray" disabled>音訊：開</button>
+      <button id="btnSenderStop" class="sbtn red" disabled>斷線停止</button>
+    </div>
+    <video id="senderPreview" autoplay playsinline muted></video>
+    <details style="margin-top:14px;border-top:1px solid #334155;padding-top:10px;">
+      <summary style="cursor:pointer;font-size:13px;color:#94a3b8;font-weight:700;">進階：離線手動 SDP 配對（校內封鎖外網 WSS 時使用）</summary>
+      <div style="margin-top:8px;">
+        <div style="font-size:12px;color:#cbd5e1;margin-bottom:6px;">先於上方開啟鏡頭或分享螢幕，再按「產生 Offer JSON」貼到大屏舞台：</div>
+        <button id="btnSenderGenOffer" class="sbtn gray" style="width:100%;padding:9px;margin-bottom:6px;">產生 Offer JSON</button>
+        <textarea id="senderOfferOut" class="sdp" readonly placeholder="Offer JSON 會顯示在這裡"></textarea>
+        <div style="font-size:12px;color:#cbd5e1;margin:8px 0 4px;">將大屏產生的 Answer JSON 貼回這裡並套用：</div>
+        <textarea id="senderAnswerIn" class="sdp" placeholder='貼上 {"type":"answer",...}'></textarea>
+        <button id="btnSenderApplyAnswer" class="sbtn green" style="width:100%;padding:9px;margin-top:6px;">套用 Answer 建立連線</button>
+      </div>
+    </details>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ==========================================================
+  // 1. PURE-JS OFFLINE QR CODE ENCODER (ISO/IEC 18004, EC-L, V1-V10)
+  // ==========================================================
+  const QR_L_SPEC = {
+    1:  [19,  7,  [[1, 19]]],
+    2:  [34,  10, [[1, 34]]],
+    3:  [55,  15, [[1, 55]]],
+    4:  [80,  20, [[1, 80]]],
+    5:  [108, 26, [[1, 108]]],
+    6:  [136, 18, [[2, 68]]],
+    7:  [156, 20, [[2, 78]]],
+    8:  [194, 24, [[2, 97]]],
+    9:  [232, 30, [[2, 116]]],
+    10: [274, 18, [[2, 68], [2, 69]]]
+  };
+  const ALIGN_CENTERS = {
+    1: [], 2: [6, 18], 3: [6, 22], 4: [6, 26], 5: [6, 30], 6: [6, 34],
+    7: [6, 22, 38], 8: [6, 24, 42], 9: [6, 26, 46], 10: [6, 28, 50]
+  };
+  const GF_EXP = new Uint8Array(512);
+  const GF_LOG = new Uint8Array(256);
+  (function initGF() {
+    let x = 1;
+    for (let i = 0; i < 255; i++) {
+      GF_EXP[i] = x; GF_LOG[x] = i;
+      x <<= 1; if (x & 0x100) x ^= 0x11d;
+    }
+    for (let i = 255; i < 512; i++) GF_EXP[i] = GF_EXP[i - 255];
+  })();
+  const gfMul = (a, b) => (a === 0 || b === 0) ? 0 : GF_EXP[GF_LOG[a] + GF_LOG[b]];
+  function rsGen(deg) {
+    let poly = [1];
+    for (let i = 0; i < deg; i++) {
+      const nxt = new Array(poly.length + 1).fill(0);
+      for (let j = 0; j < poly.length; j++) {
+        nxt[j] ^= poly[j];
+        nxt[j + 1] ^= gfMul(poly[j], GF_EXP[i]);
+      }
+      poly = nxt;
+    }
+    return poly;
+  }
+  function rsEncode(data, ecLen) {
+    const gen = rsGen(ecLen);
+    const msg = data.concat(new Array(ecLen).fill(0));
+    for (let i = 0; i < data.length; i++) {
+      const coef = msg[i];
+      if (coef !== 0) {
+        for (let j = 1; j < gen.length; j++) msg[i + j] ^= gfMul(gen[j], coef);
+      }
+    }
+    return msg.slice(data.length);
+  }
+  function bchFormat(data5) {
+    let d = data5 << 10;
+    for (let i = 4; i >= 0; i--) if (d & (1 << (i + 10))) d ^= 0x537 << i;
+    return ((data5 << 10) | d) ^ 0x5412;
+  }
+  function bchVersion(ver) {
+    let d = ver << 12;
+    for (let i = 5; i >= 0; i--) if (d & (1 << (i + 12))) d ^= 0x1f25 << i;
+    return (ver << 12) | d;
+  }
+  function encodeQRMatrix(text) {
+    const raw = Array.from(new TextEncoder().encode(text));
+    let ver = 0;
+    for (let v = 1; v <= 10; v++) {
+      const ccBits = v <= 9 ? 8 : 16;
+      const cap = Math.floor((QR_L_SPEC[v][0] * 8 - 4 - ccBits) / 8);
+      if (raw.length <= cap) { ver = v; break; }
+    }
+    if (!ver) throw new Error("網址過長（上限約 271 bytes），請縮短網址。");
+    const [dataCw, ecLen, groups] = QR_L_SPEC[ver];
+    const ccBits = ver <= 9 ? 8 : 16;
+    const bits = [];
+    const push = (val, n) => { for (let i = n - 1; i >= 0; i--) bits.push((val >> i) & 1); };
+    push(0b0100, 4); push(raw.length, ccBits);
+    for (const b of raw) push(b, 8);
+    push(0, Math.min(4, dataCw * 8 - bits.length));
+    while (bits.length % 8 !== 0) bits.push(0);
+    const cw = [];
+    for (let i = 0; i < bits.length; i += 8) {
+      let v = 0; for (let j = 0; j < 8; j++) v = (v << 1) | bits[i + j]; cw.push(v);
+    }
+    const pads = [0xec, 0x11]; let pi = 0;
+    while (cw.length < dataCw) cw.push(pads[(pi++) % 2]);
+    const dBlks = [], eBlks = []; let off = 0;
+    for (const [cnt, sz] of groups) {
+      for (let k = 0; k < cnt; k++) {
+        const blk = cw.slice(off, off + sz); off += sz;
+        dBlks.push(blk); eBlks.push(rsEncode(blk, ecLen));
+      }
+    }
+    const stream = [];
+    const maxD = Math.max(...dBlks.map(b => b.length));
+    for (let i = 0; i < maxD; i++) for (const b of dBlks) if (i < b.length) stream.push(b[i]);
+    for (let i = 0; i < ecLen; i++) for (const b of eBlks) stream.push(b[i]);
+    const sBits = [];
+    for (const byte of stream) for (let i = 7; i >= 0; i--) sBits.push((byte >> i) & 1);
+    const n = 17 + 4 * ver;
+    const mat = Array.from({ length: n }, () => new Uint8Array(n));
+    const func = Array.from({ length: n }, () => new Uint8Array(n));
+    const setF = (r, c, v) => { if (r >= 0 && r < n && c >= 0 && c < n) { mat[r][c] = v ? 1 : 0; func[r][c] = 1; } };
+    const placeFinder = (r0, c0) => {
+      for (let dr = -1; dr <= 7; dr++) for (let dc = -1; dc <= 7; dc++) {
+        const inO = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6;
+        const onB = dr === 0 || dr === 6 || dc === 0 || dc === 6;
+        const inC = dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4;
+        setF(r0 + dr, c0 + dc, inO && (onB || inC));
+      }
+    };
+    placeFinder(0, 0); placeFinder(0, n - 7); placeFinder(n - 7, 0);
+    const centers = ALIGN_CENTERS[ver];
+    for (const r of centers) for (const c of centers) {
+      if ((r === 6 && c === 6) || (r === 6 && c === n - 7) || (r === n - 7 && c === 6)) continue;
+      for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) setF(r + dr, c + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1);
+    }
+    for (let i = 8; i < n - 8; i++) { setF(6, i, i % 2 === 0); setF(i, 6, i % 2 === 0); }
+    setF(n - 8, 8, 1);
+    for (let i = 0; i < 9; i++) if (i !== 6) { func[8][i] = 1; func[i][8] = 1; }
+    for (let i = 0; i < 8; i++) { func[8][n - 1 - i] = 1; func[n - 1 - i][8] = 1; }
+    if (ver >= 7) {
+      const vi = bchVersion(ver);
+      for (let i = 0; i < 18; i++) {
+        const bit = (vi >> i) & 1, r = Math.floor(i / 3), c = n - 11 + (i % 3);
+        setF(r, c, bit); setF(c, r, bit);
+      }
+    }
+    let bi = 0, up = true;
+    for (let col = n - 1; col > 0; col -= 2) {
+      if (col === 6) col--;
+      for (let ri = 0; ri < n; ri++) {
+        const r = up ? (n - 1 - ri) : ri;
+        for (const dc of [0, -1]) {
+          const c = col + dc;
+          if (!func[r][c]) mat[r][c] = bi < sBits.length ? sBits[bi++] : 0;
+        }
+      }
+      up = !up;
+    }
+    const maskFn = (m, r, c) => {
+      switch (m) {
+        case 0: return (r + c) % 2 === 0;
+        case 1: return r % 2 === 0;
+        case 2: return c % 3 === 0;
+        case 3: return (r + c) % 3 === 0;
+        case 4: return (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0;
+        case 5: return ((r * c) % 2 + (r * c) % 3) === 0;
+        case 6: return (((r * c) % 2 + (r * c) % 3) % 2) === 0;
+        default: return (((r + c) % 2 + (r * c) % 3) % 2) === 0;
+      }
+    };
+    const applyFmt = (g, m) => {
+      const fb = bchFormat((0b01 << 3) | m);
+      for (let i = 0; i < 6; i++) g[8][i] = (fb >> (14 - i)) & 1;
+      g[8][7] = (fb >> 8) & 1; g[8][8] = (fb >> 7) & 1; g[7][8] = (fb >> 6) & 1;
+      for (let i = 0; i < 6; i++) g[5 - i][8] = (fb >> (5 - i)) & 1;
+      for (let i = 0; i < 7; i++) g[n - 1 - i][8] = (fb >> (14 - i)) & 1;
+      for (let i = 0; i < 8; i++) g[8][n - 8 + i] = (fb >> (7 - i)) & 1;
+    };
+    const penalty = g => {
+      let sc = 0;
+      for (let r = 0; r < n; r++) {
+        let run = 1;
+        for (let c = 1; c < n; c++) { if (g[r][c] === g[r][c - 1]) run++; else { if (run >= 5) sc += run - 2; run = 1; } }
+        if (run >= 5) sc += run - 2;
+      }
+      for (let c = 0; c < n; c++) {
+        let run = 1;
+        for (let r = 1; r < n; r++) { if (g[r][c] === g[r - 1][c]) run++; else { if (run >= 5) sc += run - 2; run = 1; } }
+        if (run >= 5) sc += run - 2;
+      }
+      for (let r = 0; r < n - 1; r++) for (let c = 0; c < n - 1; c++) {
+        const s = g[r][c] + g[r][c + 1] + g[r + 1][c] + g[r + 1][c + 1];
+        if (s === 0 || s === 4) sc += 3;
+      }
+      return sc;
+    };
+    let best = null, bestSc = 1e9;
+    for (let m = 0; m < 8; m++) {
+      const g = mat.map(row => new Uint8Array(row));
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (!func[r][c] && maskFn(m, r, c)) g[r][c] ^= 1;
+      applyFmt(g, m);
+      const sc = penalty(g);
+      if (sc < bestSc) { bestSc = sc; best = g; }
+    }
+    return best;
+  }
+  function drawQRToCanvas(canvas, text, size) {
+    const ctx = canvas.getContext("2d");
+    canvas.width = size; canvas.height = size;
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, size, size);
+    try {
+      const grid = encodeQRMatrix(text);
+      const n = grid.length, quiet = 4, total = n + quiet * 2;
+      const cell = Math.floor(size / total);
+      const offset = Math.floor((size - cell * total) / 2);
+      ctx.fillStyle = "#000000";
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+        if (grid[r][c]) ctx.fillRect(offset + (c + quiet) * cell, offset + (r + quiet) * cell, cell, cell);
+      }
+    } catch (e) {
+      ctx.fillStyle = "#dc2626"; ctx.font = "12px sans-serif"; ctx.fillText(e.message, 12, size / 2);
+    }
+  }
+
+  // ==========================================================
+  // 2. PRESETS & HELPERS (最佳解析度 / 速度 / 易用設定)
+  // ==========================================================
+  const PRESETS = {
+    doc:    { label: "簡報/實物 (1080p@30)", w: 1920, h: 1080, fps: 30, maxBitrate: 4500000, hint: "detail", deg: "maintain-resolution" },
+    motion: { label: "動態/影片 (720p@60)",  w: 1280, h: 720,  fps: 60, maxBitrate: 4000000, hint: "motion", deg: "maintain-framerate" },
+    quad:   { label: "4台分組 (720p@30)",   w: 1280, h: 720,  fps: 30, maxBitrate: 2000000, hint: "detail", deg: "balanced" }
+  };
+  const $ = id => document.getElementById(id);
+  const qs = new URLSearchParams(location.search);
+  const isSender = qs.get("role") === "sender";
+  let lanFastIce = safeGetLS("cc_lan_fast", "1") === "1";
+
+  function getIceConfig() {
+    if (lanFastIce) return { iceServers: [] };
+    return { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }] };
+  }
+  function getIceWaitMs() { return lanFastIce ? 450 : 2200; }
+
+  function showToast(msg) {
+    const el = $("toast"); el.textContent = msg; el.classList.add("show");
+    clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("show"), 2600);
+  }
+  function makeRoomCode() {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let out = ""; for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+    return out;
+  }
+  function loadPeerJS() {
+    if (window.Peer) return Promise.resolve(true);
+    const cdns = [
+      "https://unpkg.com/peerjs@1/dist/peerjs.min.js",
+      "https://cdn.jsdelivr.net/npm/peerjs@1/dist/peerjs.min.js"
+    ];
+    return new Promise(resolve => {
+      let idx = 0;
+      const tryNext = () => {
+        if (idx >= cdns.length) { resolve(false); return; }
+        const s = document.createElement("script");
+        s.src = cdns[idx++]; s.async = true;
+        const timer = setTimeout(() => { s.remove(); tryNext(); }, 2800);
+        s.onload = () => { clearTimeout(timer); resolve(Boolean(window.Peer)); };
+        s.onerror = () => { clearTimeout(timer); s.remove(); tryNext(); };
+        document.head.appendChild(s);
+      };
+      tryNext();
+    });
+  }
+  function isIOS() {
+    return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  }
+  function safeGetLS(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch { return d; } }
+  function safeSetLS(k, v) { try { localStorage.setItem(k, v); } catch {} }
+  function pad2(n) { return String(n).padStart(2, "0"); }
+  function stampNow() {
+    const d = new Date();
+    return `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}_${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`;
+  }
+
+  // ==========================================================
+  // 3. STAGE MODE (講台大屏接收端)
+  // ==========================================================
+  if (!isSender) {
+    const COLORS = ["#fb7185", "#fb923c", "#facc15", "#34d399", "#38bdf8", "#ffffff"];
+    const SLOT_LABELS = ["晴空藍", "薰衣草紫", "薄荷綠", "蜜桃橘"];
+    let roomCode = safeGetLS("cc_room", "") || makeRoomCode();
+    let stagePreset = qs.get("mode") || safeGetLS("cc_preset", "doc");
+    if (!PRESETS[stagePreset]) stagePreset = "doc";
+    let fixedFour = stagePreset === "quad";
+    let focusSlot = -1;
+    let approvalMode = false;
+    let autoMuteFocus = true;
+    let hostPeer = null;
+    let manualPc = null;
+    let demoActive = false;
+    let demoRAF = 0;
+
+    let rotMap = {};
+    try { rotMap = JSON.parse(safeGetLS("cc_rotmap", "{}")); } catch { rotMap = {}; }
+
+    const slots = [0, 1, 2, 3].map(i => ({
+      idx: i, connected: false, name: `裝置 ${i + 1}`, stream: null, call: null, dataConn: null,
+      pc: null, muted: false, savedMuteBeforeFocus: false, rotate: 0, mirror: false, fill: false,
+      isDemo: false, el: null, video: null, nameEl: null, hudEl: null, muteBtn: null,
+      prevBytes: 0, prevTs: 0, prevFrames: 0
+    }));
+    const pendingApprovals = new Map();
+
+    // Build slot DOM
+    const grid = $("grid");
+    slots.forEach(s => {
+      const el = document.createElement("div");
+      el.className = "slot"; el.dataset.slot = String(s.idx);
+      const hdr = document.createElement("div"); hdr.className = "slot-hdr";
+
+      const tag = document.createElement("span"); tag.className = "slot-tag"; tag.textContent = String(s.idx + 1);
+      const nm = document.createElement("span"); nm.className = "slot-name"; nm.textContent = `${SLOT_LABELS[s.idx]}（空）`;
+      nm.title = "點兩下可自訂裝置名稱";
+      nm.addEventListener("dblclick", e => {
+        e.stopPropagation();
+        if (!s.connected) return;
+        const nn = prompt("修改此槽位顯示名稱：", s.name);
+        if (nn && nn.trim()) { s.name = nn.trim(); nm.textContent = s.name; }
+      });
+      const hud = document.createElement("span"); hud.className = "slot-hud"; hud.textContent = "-";
+
+      const btns = document.createElement("div"); btns.className = "slot-btns";
+      const bRot = document.createElement("button"); bRot.className = "ic-btn"; bRot.textContent = "⟳"; bRot.title = "旋轉 90°（依裝置名稱記憶）";
+      const bMir = document.createElement("button"); bMir.className = "ic-btn"; bMir.textContent = "⇄"; bMir.title = "水平鏡像翻轉";
+      const bFit = document.createElement("button"); bFit.className = "ic-btn"; bFit.textContent = "⤢"; bFit.title = "切換維持比例 / 填滿";
+      const bMute = document.createElement("button"); bMute.className = "ic-btn"; bMute.textContent = "🔊"; bMute.title = "靜音切換";
+      const bSnap = document.createElement("button"); bSnap.className = "ic-btn"; bSnap.textContent = "📷"; bSnap.title = "原畫質截圖 PNG";
+      const bMax = document.createElement("button"); bMax.className = "ic-btn"; bMax.textContent = "⛶"; bMax.title = "放大 / 還原";
+      const bKick = document.createElement("button"); bKick.className = "ic-btn danger"; bKick.textContent = "✕"; bKick.title = "中斷此連線";
+      btns.append(bRot, bMir, bFit, bMute, bSnap, bMax, bKick);
+      hdr.append(tag, nm, hud, btns);
+
+      const body = document.createElement("div"); body.className = "slot-body";
+      const vid = document.createElement("video"); vid.autoplay = true; vid.playsInline = true;
+      const emp = document.createElement("div"); emp.className = "slot-empty";
+      const empBig = document.createElement("div"); empBig.className = "big"; empBig.textContent = `槽位 ${s.idx + 1}・${SLOT_LABELS[s.idx]}`;
+      const empHint = document.createElement("div"); empHint.className = "hint";
+      empHint.textContent = "點擊「QR 掃碼連線」或「測試畫面」｜快捷鍵：1-4 聚焦、0 還原、F11 全螢幕";
+      emp.append(empBig, empHint);
+      body.append(vid, emp);
+      el.append(hdr, body);
+      grid.appendChild(el);
+
+      s.el = el; s.video = vid; s.nameEl = nm; s.hudEl = hud; s.muteBtn = bMute;
+
+      body.addEventListener("dblclick", () => { if (s.connected) toggleFocus(s.idx); });
+      bMax.addEventListener("click", () => { if (s.connected) toggleFocus(s.idx); });
+      bRot.addEventListener("click", () => {
+        s.rotate = (s.rotate + 90) % 360;
+        if (s.connected) { rotMap[s.name] = s.rotate; safeSetLS("cc_rotmap", JSON.stringify(rotMap)); }
+        applyVideoTransform(s);
+      });
+      bMir.addEventListener("click", () => { s.mirror = !s.mirror; bMir.classList.toggle("on", s.mirror); applyVideoTransform(s); });
+      bFit.addEventListener("click", () => { s.fill = !s.fill; el.classList.toggle("fill-mode", s.fill); bFit.classList.toggle("on", s.fill); });
+      bMute.addEventListener("click", () => setSlotMute(s, !s.muted));
+      bSnap.addEventListener("click", () => snapshotSlot(s));
+      bKick.addEventListener("click", () => disconnectSlot(s, "老師已中斷此連線"));
+    });
+
+    function applyVideoTransform(s) {
+      const sx = s.mirror ? -1 : 1;
+      let scale = 1;
+      if ((s.rotate === 90 || s.rotate === 270) && s.video.videoWidth && s.video.videoHeight) {
+        const bw = s.video.parentElement.clientWidth || 1, bh = s.video.parentElement.clientHeight || 1;
+        const vw = s.video.videoWidth, vh = s.video.videoHeight;
+        const k0 = Math.min(bw / vw, bh / vh);
+        const k90 = Math.min(bw / vh, bh / vw);
+        scale = k90 / k0;
+      }
+      s.video.style.transform = `rotate(${s.rotate}deg) scale(${sx * scale}, ${scale})`;
+    }
+    window.addEventListener("resize", () => { slots.forEach(applyVideoTransform); resizeInkCanvas(); });
+
+    function setSlotMute(s, mute) {
+      s.muted = mute;
+      s.video.muted = mute;
+      s.muteBtn.textContent = mute ? "🔇" : "🔊";
+      s.muteBtn.classList.toggle("muted", mute);
+    }
+
+    function toggleFocus(idx) {
+      if (focusSlot === idx) {
+        focusSlot = -1;
+        if (autoMuteFocus) slots.forEach(s => { if (s.connected) setSlotMute(s, s.savedMuteBeforeFocus); });
+      } else {
+        if (autoMuteFocus) {
+          slots.forEach(s => {
+            if (s.connected) {
+              if (focusSlot === -1) s.savedMuteBeforeFocus = s.muted;
+              setSlotMute(s, s.idx !== idx);
+            }
+          });
+        }
+        focusSlot = idx;
+      }
+      updateLayout();
+    }
+
+    function updateLayout() {
+      const conn = slots.filter(s => s.connected);
+      $("connCount").textContent = `已連線：${conn.length} / 4`;
+      grid.classList.remove("layout-2", "layout-4");
+      if (focusSlot >= 0 && slots[focusSlot].connected) {
+        slots.forEach(s => s.el.classList.toggle("hidden", s.idx !== focusSlot));
+      } else if (fixedFour) {
+        slots.forEach(s => s.el.classList.remove("hidden"));
+        grid.classList.add("layout-4");
+      } else {
+        if (conn.length <= 1) {
+          const keep = conn.length === 1 ? conn[0].idx : 0;
+          slots.forEach(s => s.el.classList.toggle("hidden", s.idx !== keep));
+        } else if (conn.length === 2) {
+          slots.forEach(s => s.el.classList.toggle("hidden", !s.connected));
+          grid.classList.add("layout-2");
+        } else {
+          slots.forEach(s => s.el.classList.remove("hidden"));
+          grid.classList.add("layout-4");
+        }
+      }
+      // Auto suggest recording quality based on visible slots
+      $("recQuality").value = (conn.length >= 3 && focusSlot === -1) ? "720" : "1080";
+      setTimeout(() => slots.forEach(applyVideoTransform), 50);
+    }
+
+    function findFreeSlot() { return slots.find(s => !s.connected) || null; }
+
+    function attachStreamToSlot(s, stream, name, meta) {
+      s.connected = true; s.stream = stream; s.name = name || `裝置 ${s.idx + 1}`;
+      s.rotate = rotMap[s.name] || 0;
+      s.mirror = false; s.isDemo = Boolean(meta && meta.demo);
+      s.prevBytes = 0; s.prevTs = 0; s.prevFrames = 0;
+      s.call = (meta && meta.call) || null;
+      s.dataConn = (meta && meta.dataConn) || null;
+      s.pc = (meta && meta.pc) || (s.call && s.call.peerConnection) || null;
+      s.video.srcObject = stream;
+      s.video.play().catch(() => {});
+      s.el.classList.add("connected");
+      s.nameEl.textContent = s.name;
+      setSlotMute(s, false);
+      s.video.onloadedmetadata = () => applyVideoTransform(s);
+      updateLayout();
+      showToast(`已連線：${s.name} → 槽位 ${s.idx + 1}`);
+    }
+
+    function disconnectSlot(s, reason) {
+      if (!s.connected) return;
+      if (s.dataConn) { try { s.dataConn.send({ type: "kicked", reason: reason || "已中斷" }); s.dataConn.close(); } catch {} }
+      if (s.call) { try { s.call.close(); } catch {} }
+      if (s.pc && s.pc === manualPc) { try { manualPc.close(); } catch {} manualPc = null; }
+      if (s.stream) { s.stream.getTracks().forEach(t => { try { t.stop(); } catch {} }); }
+      s.video.srcObject = null;
+      s.connected = false; s.stream = null; s.call = null; s.dataConn = null; s.pc = null; s.isDemo = false;
+      s.el.classList.remove("connected");
+      s.nameEl.textContent = `${SLOT_LABELS[s.idx]}（空）`;
+      s.hudEl.textContent = "-";
+      if (focusSlot === s.idx) focusSlot = -1;
+      updateLayout();
+    }
+
+    // Live WebRTC Stats HUD
+    setInterval(async () => {
+      for (const s of slots) {
+        if (!s.connected) continue;
+        const vw = s.video.videoWidth || 0, vh = s.video.videoHeight || 0;
+        let fpsText = "", netText = "";
+        if (s.pc && typeof s.pc.getStats === "function") {
+          try {
+            const st = await s.pc.getStats();
+            const now = performance.now();
+            st.forEach(rep => {
+              if (rep.type === "inbound-rtp" && rep.kind === "video") {
+                const bytes = rep.bytesReceived || 0;
+                const frames = rep.framesDecoded || 0;
+                if (s.prevTs > 0 && now > s.prevTs) {
+                  const dt = (now - s.prevTs) / 1000;
+                  const mbps = ((bytes - s.prevBytes) * 8 / dt / 1e6).toFixed(2);
+                  const fps = Math.round((frames - s.prevFrames) / dt);
+                  fpsText = ` ${fps}fps`; netText = ` ${mbps}Mbps`;
+                }
+                s.prevBytes = bytes; s.prevFrames = frames; s.prevTs = now;
+              }
+              if (rep.type === "candidate-pair" && rep.state === "succeeded" && rep.currentRoundTripTime !== undefined) {
+                netText += ` RTT:${Math.round(rep.currentRoundTripTime * 1000)}ms`;
+              }
+            });
+          } catch {}
+        } else if (s.isDemo) {
+          fpsText = " 30fps"; netText = " 模擬訊號";
+        }
+        s.hudEl.textContent = `${vw}x${vh}${fpsText}${netText}`;
+      }
+    }, 1000);
+
+    // Approval queue UI
+    function renderApprovals() {
+      const bar = $("approvalBar"), list = $("approvalList");
+      list.innerHTML = "";
+      if (pendingApprovals.size === 0) { bar.classList.remove("show"); return; }
+      bar.classList.add("show");
+      pendingApprovals.forEach((item, key) => {
+        const chip = document.createElement("span"); chip.className = "appr-item";
+        const nm = document.createElement("span"); nm.textContent = item.name;
+        const ok = document.createElement("button"); ok.className = "btn-allow"; ok.textContent = "允許";
+        const no = document.createElement("button"); no.className = "btn-deny"; no.textContent = "拒絕";
+        ok.onclick = () => {
+          pendingApprovals.delete(key); renderApprovals();
+          const slot = findFreeSlot();
+          if (!slot) { showToast("4 個槽位已滿，請先中斷其中一台"); item.reject("教室 4 槽已滿"); return; }
+          item.accept(slot);
+        };
+        no.onclick = () => { pendingApprovals.delete(key); renderApprovals(); item.reject("老師暫不接受連線"); };
+        chip.append(nm, ok, no); list.appendChild(chip);
+      });
+    }
+
+    // PeerJS Host Initialization
+    async function initHostPeer() {
+      if (hostPeer) { try { hostPeer.destroy(); } catch {} hostPeer = null; }
+      $("sigDot").className = "brand-dot warn";
+      const ok = await loadPeerJS();
+      if (!ok) {
+        $("sigDot").className = "brand-dot err";
+        showToast("離線或封鎖 CDN：可點「QR 掃碼連線 → 離線手動 SDP」直連");
+        return;
+      }
+      const peerId = `classcast-rj45-${roomCode}`;
+      hostPeer = new Peer(peerId, { config: getIceConfig() });
+      hostPeer.on("open", () => {
+        $("sigDot").className = "brand-dot";
+        showToast(`舞台已就緒（房號 ${roomCode}｜${PRESETS[stagePreset].label}）`);
+      });
+      hostPeer.on("error", err => {
+        $("sigDot").className = "brand-dot err";
+        if (err && err.type === "unavailable-id") {
+          roomCode = makeRoomCode(); safeSetLS("cc_room", roomCode);
+          $("roomCodeText").textContent = roomCode;
+          showToast("房號已被使用，已自動更換新房號");
+          initHostPeer();
+        }
+      });
+      const peerConns = new Map();
+      hostPeer.on("connection", conn => {
+        peerConns.set(conn.peer, conn);
+        conn.on("close", () => peerConns.delete(conn.peer));
+      });
+      hostPeer.on("call", call => {
+        const meta = call.metadata || {};
+        const senderName = (meta.name || "未命名裝置").slice(0, 24);
+        const dc = peerConns.get(call.peer) || null;
+        const acceptInto = slot => {
+          call.answer();
+          if (dc) { try { dc.send({ type: "approved", slot: slot.idx + 1 }); } catch {} }
+          let attached = false;
+          call.on("stream", stream => {
+            if (!attached) {
+              attached = true;
+              attachStreamToSlot(slot, stream, senderName, { call, dataConn: dc, pc: call.peerConnection });
+            }
+          });
+          call.on("close", () => disconnectSlot(slot));
+        };
+        const rejectCall = msg => {
+          if (dc) { try { dc.send({ type: "rejected", reason: msg }); } catch {} }
+          try { call.close(); } catch {}
+        };
+        if (approvalMode) {
+          if (dc) { try { dc.send({ type: "waiting" }); } catch {} }
+          pendingApprovals.set(call.peer, { name: senderName, accept: acceptInto, reject: rejectCall });
+          renderApprovals();
+          showToast(`「${senderName}」請求投影，請於上方核准`);
+        } else {
+          const slot = findFreeSlot();
+          if (!slot) { rejectCall("4 個投影槽位已滿"); showToast("槽位已滿，已婉拒新連線"); return; }
+          acceptInto(slot);
+        }
+      });
+    }
+
+    // Demo Test Pattern Streams
+    function toggleDemoFeeds() {
+      if (demoActive) {
+        demoActive = false; cancelAnimationFrame(demoRAF);
+        slots.forEach(s => { if (s.isDemo) disconnectSlot(s); });
+        $("btnDemo").classList.remove("active"); $("btnDemo").textContent = "測試畫面";
+        return;
+      }
+      demoActive = true;
+      $("btnDemo").classList.add("active"); $("btnDemo").textContent = "清除測試";
+      const themes = [
+        { bg: "#0c4a6e", fg: "#7dd3fc", title: "第 1 組・數學解題", sub: "座標平面 (x, y) = (3, 4)" },
+        { bg: "#4c1d95", fg: "#ddd6fe", title: "第 2 組・語文筆記", sub: "課文心智圖重點歸納" },
+        { bg: "#064e3b", fg: "#6ee7b7", title: "第 3 組・自然實驗", sub: "電磁現象磁力線紀錄" },
+        { bg: "#7c2d12", fg: "#fed7aa", title: "第 4 組・英文朗讀", sub: "Unit 5 Oral Practice" }
+      ];
+      const canvases = themes.map((t, idx) => {
+        const c = document.createElement("canvas"); c.width = 640; c.height = 360;
+        const stream = c.captureStream(30);
+        attachStreamToSlot(slots[idx], stream, t.title, { demo: true });
+        return { c, ctx: c.getContext("2d"), t, idx };
+      });
+      const drawDemo = now => {
+        if (!demoActive) return;
+        const sec = now / 1000;
+        for (const d of canvases) {
+          const { ctx, t, idx } = d;
+          ctx.fillStyle = t.bg; ctx.fillRect(0, 0, 640, 360);
+          ctx.strokeStyle = "rgba(255,255,255,0.12)"; ctx.lineWidth = 1;
+          for (let x = 0; x < 640; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 360); ctx.stroke(); }
+          for (let y = 0; y < 360; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(640, y); ctx.stroke(); }
+          const cx = 320 + Math.cos(sec * (1.2 + idx * 0.2)) * 180;
+          const cy = 220 + Math.sin(sec * (1.6 + idx * 0.25)) * 55;
+          ctx.fillStyle = t.fg; ctx.beginPath(); ctx.arc(cx, cy, 18, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#ffffff"; ctx.font = "bold 28px Microsoft JhengHei, sans-serif";
+          ctx.fillText(t.title, 34, 62);
+          ctx.fillStyle = t.fg; ctx.font = "18px Microsoft JhengHei, sans-serif";
+          ctx.fillText(t.sub, 34, 98);
+          ctx.fillStyle = "rgba(255,255,255,0.85)"; ctx.font = "16px Consolas, monospace";
+          ctx.fillText(`TEST STREAM #${idx + 1}  ${new Date().toLocaleTimeString()}`, 34, 330);
+        }
+        demoRAF = requestAnimationFrame(drawDemo);
+      };
+      demoRAF = requestAnimationFrame(drawDemo);
+    }
+
+    // ==========================================================
+    // 4. TRANSPARENT ANNOTATION OVERLAY
+    // ==========================================================
+    const inkCanvas = $("inkCanvas");
+    const inkCtx = inkCanvas.getContext("2d");
+    const strokes = [];
+    let currentTool = "pointer";
+    let currentColor = "#fb7185";
+    let currentWidth = 6;
+    let activeStroke = null;
+
+    function resizeInkCanvas() {
+      const rect = $("stageWrap").getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      inkCanvas.width = Math.max(1, Math.round(rect.width * dpr));
+      inkCanvas.height = Math.max(1, Math.round(rect.height * dpr));
+      inkCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      renderStrokes();
+    }
+    function renderStrokes(targetCtx, w, h) {
+      const ctx = targetCtx || inkCtx;
+      const cw = w || $("stageWrap").clientWidth;
+      const ch = h || $("stageWrap").clientHeight;
+      if (!targetCtx) ctx.clearRect(0, 0, cw, ch);
+      for (const st of strokes) {
+        if (st.pts.length < 1) continue;
+        ctx.save();
+        ctx.lineCap = st.tool === "highlighter" ? "butt" : "round";
+        ctx.lineJoin = "round";
+        ctx.strokeStyle = st.color;
+        ctx.globalAlpha = st.tool === "highlighter" ? 0.42 : 1.0;
+        ctx.lineWidth = st.tool === "highlighter" ? st.width * 3.2 : st.width;
+        ctx.beginPath();
+        ctx.moveTo(st.pts[0].x * cw, st.pts[0].y * ch);
+        if (st.pts.length === 1) {
+          ctx.lineTo(st.pts[0].x * cw + 0.1, st.pts[0].y * ch + 0.1);
+        } else {
+          for (let i = 1; i < st.pts.length - 1; i++) {
+            const mx = ((st.pts[i].x + st.pts[i + 1].x) / 2) * cw;
+            const my = ((st.pts[i].y + st.pts[i + 1].y) / 2) * ch;
+            ctx.quadraticCurveTo(st.pts[i].x * cw, st.pts[i].y * ch, mx, my);
+          }
+          const last = st.pts[st.pts.length - 1];
+          ctx.lineTo(last.x * cw, last.y * ch);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+    function eraseAt(nx, ny) {
+      const cw = $("stageWrap").clientWidth || 1, ch = $("stageWrap").clientHeight || 1;
+      const hitDist = 18;
+      for (let i = strokes.length - 1; i >= 0; i--) {
+        for (const p of strokes[i].pts) {
+          if (Math.hypot((p.x - nx) * cw, (p.y - ny) * ch) <= hitDist) {
+            strokes.splice(i, 1); renderStrokes(); return;
+          }
+        }
+      }
+    }
+    function setTool(t) {
+      currentTool = t;
+      document.querySelectorAll("[data-tool]").forEach(b => b.classList.toggle("sel", b.dataset.tool === t));
+      inkCanvas.classList.toggle("drawing", t !== "pointer");
+    }
+    inkCanvas.addEventListener("pointerdown", e => {
+      if (currentTool === "pointer") return;
+      const r = inkCanvas.getBoundingClientRect();
+      const nx = (e.clientX - r.left) / r.width, ny = (e.clientY - r.top) / r.height;
+      if (currentTool === "eraser") { eraseAt(nx, ny); return; }
+      inkCanvas.setPointerCapture(e.pointerId);
+      activeStroke = { tool: currentTool, color: currentColor, width: currentWidth, pts: [{ x: nx, y: ny }] };
+      strokes.push(activeStroke); renderStrokes();
+    });
+    inkCanvas.addEventListener("pointermove", e => {
+      if (!activeStroke) {
+        if (currentTool === "eraser" && e.buttons === 1) {
+          const r = inkCanvas.getBoundingClientRect();
+          eraseAt((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+        }
+        return;
+      }
+      const r = inkCanvas.getBoundingClientRect();
+      activeStroke.pts.push({ x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height });
+      renderStrokes();
+    });
+    const endStroke = () => { activeStroke = null; };
+    inkCanvas.addEventListener("pointerup", endStroke);
+    inkCanvas.addEventListener("pointercancel", endStroke);
+
+    COLORS.forEach((col, i) => {
+      const sw = document.createElement("button"); sw.className = "sw" + (i === 0 ? " sel" : "");
+      sw.style.background = col;
+      sw.onclick = () => {
+        currentColor = col;
+        document.querySelectorAll(".sw").forEach(b => b.classList.remove("sel"));
+        sw.classList.add("sel");
+      };
+      $("colorSwatches").appendChild(sw);
+    });
+    document.querySelectorAll("[data-tool]").forEach(b => b.onclick = () => setTool(b.dataset.tool));
+    document.querySelectorAll("[data-width]").forEach(b => b.onclick = () => {
+      currentWidth = Number(b.dataset.width);
+      document.querySelectorAll("[data-width]").forEach(x => x.classList.remove("sel"));
+      b.classList.add("sel");
+    });
+    $("btnUndo").onclick = () => { strokes.pop(); renderStrokes(); };
+    $("btnClearInk").onclick = () => { strokes.length = 0; renderStrokes(); };
+
+    // Composite helper
+    function drawSlotFrame(ctx, s, dx, dy, dw, dh) {
+      ctx.fillStyle = "#0f172a"; ctx.fillRect(dx, dy, dw, dh);
+      if (!s.connected || !s.video.videoWidth || !s.video.videoHeight) {
+        ctx.fillStyle = "#475569"; ctx.font = "bold 20px Microsoft JhengHei, sans-serif";
+        ctx.textAlign = "center"; ctx.fillText(`槽位 ${s.idx + 1}（未連線）`, dx + dw / 2, dy + dh / 2);
+        ctx.textAlign = "left"; return;
+      }
+      ctx.save();
+      ctx.beginPath(); ctx.rect(dx, dy, dw, dh); ctx.clip();
+      ctx.translate(dx + dw / 2, dy + dh / 2);
+      ctx.rotate(s.rotate * Math.PI / 180);
+      if (s.mirror) ctx.scale(-1, 1);
+      const vw = s.video.videoWidth, vh = s.video.videoHeight;
+      const rot90 = s.rotate === 90 || s.rotate === 270;
+      const aw = rot90 ? dh : dw, ah = rot90 ? dw : dh;
+      const scale = s.fill ? Math.max(aw / vw, ah / vh) : Math.min(aw / vw, ah / vh);
+      ctx.drawImage(s.video, -(vw * scale) / 2, -(vh * scale) / 2, vw * scale, vh * scale);
+      ctx.restore();
+      ctx.fillStyle = "rgba(15,23,42,0.72)"; ctx.fillRect(dx + 8, dy + 8, Math.min(dw - 16, 240), 26);
+      ctx.fillStyle = "#fff"; ctx.font = "bold 14px Microsoft JhengHei, sans-serif";
+      ctx.fillText(`[${s.idx + 1}] ${s.name}`, dx + 14, dy + 26);
+    }
+    function compositeStage(ctx, W, H, target) {
+      ctx.fillStyle = "#020617"; ctx.fillRect(0, 0, W, H);
+      if (target !== "stage") {
+        drawSlotFrame(ctx, slots[Number(target)], 0, 0, W, H);
+        renderStrokes(ctx, W, H); return;
+      }
+      const vis = slots.filter(s => !s.el.classList.contains("hidden"));
+      if (vis.length === 1) {
+        drawSlotFrame(ctx, vis[0], 0, 0, W, H);
+      } else if (vis.length === 2) {
+        drawSlotFrame(ctx, vis[0], 0, 0, W / 2 - 2, H);
+        drawSlotFrame(ctx, vis[1], W / 2 + 2, 0, W / 2 - 2, H);
+      } else {
+        const hw = W / 2 - 2, hh = H / 2 - 2;
+        slots.forEach((s, i) => {
+          const x = (i % 2) * (hw + 4), y = Math.floor(i / 2) * (hh + 4);
+          drawSlotFrame(ctx, s, x, y, hw, hh);
+        });
+      }
+      renderStrokes(ctx, W, H);
+    }
+    function snapshotSlot(s) {
+      if (!s.connected) return;
+      const w = Math.min(1920, Math.max(1280, s.video.videoWidth || 1280));
+      const h = Math.round(w * ((s.video.videoHeight || 720) / (s.video.videoWidth || 1280)));
+      const c = document.createElement("canvas"); c.width = w; c.height = h;
+      drawSlotFrame(c.getContext("2d"), s, 0, 0, w, h);
+      const a = document.createElement("a"); a.href = c.toDataURL("image/png");
+      a.download = `${$("classNameInput").value || "class"}_slot${s.idx + 1}_${stampNow()}.png`; a.click();
+      showToast(`已擷取 ${w}x${h} 原畫質 PNG`);
+    }
+    $("btnSnapStage").onclick = () => {
+      const c = document.createElement("canvas"); c.width = 1920; c.height = 1080;
+      compositeStage(c.getContext("2d"), 1920, 1080, "stage");
+      const a = document.createElement("a"); a.href = c.toDataURL("image/png");
+      a.download = `${$("classNameInput").value || "class"}_stage_1080p_${stampNow()}.png`; a.click();
+      showToast("已下載 1080p 含筆跡截圖");
+    };
+
+    // ==========================================================
+    // 5. COMPOSITED VIDEO RECORDER
+    // ==========================================================
+    let recorder = null, recChunks = [], recRAF = 0, recTimerInt = 0, recAudioEnabled = true, recStartTs = 0, recAudioCtx = null;
+    $("recAudioBtn").onclick = () => {
+      recAudioEnabled = !recAudioEnabled;
+      $("recAudioBtn").classList.toggle("sel", recAudioEnabled);
+      $("recAudioBtn").textContent = recAudioEnabled ? "聲音：含未靜音槽位" : "聲音：靜音";
+    };
+    function pickRecorderMime() {
+      const list = [
+        { m: "video/mp4;codecs=avc1,mp4a.40.2", ext: "mp4" },
+        { m: "video/mp4", ext: "mp4" },
+        { m: "video/webm;codecs=vp9,opus", ext: "webm" },
+        { m: "video/webm;codecs=vp8,opus", ext: "webm" },
+        { m: "video/webm", ext: "webm" }
+      ];
+      for (const c of list) {
+        if (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(c.m)) return c;
+      }
+      return { m: "", ext: "webm" };
+    }
+    $("recStartBtn").onclick = () => {
+      if (recorder && recorder.state === "recording") { recorder.stop(); return; }
+      if (!window.MediaRecorder) { showToast("此瀏覽器不支援 MediaRecorder 錄影"); return; }
+      const target = $("recTarget").value;
+      const is1080 = $("recQuality").value === "1080";
+      const RW = is1080 ? 1920 : 1280, RH = is1080 ? 1080 : 720;
+      const bps = is1080 ? 5500000 : 3000000;
+      const off = document.createElement("canvas"); off.width = RW; off.height = RH;
+      const offCtx = off.getContext("2d");
+      const loop = () => { compositeStage(offCtx, RW, RH, target); recRAF = requestAnimationFrame(loop); };
+      loop();
+      const mixed = off.captureStream(30);
+      if (recAudioEnabled) {
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          recAudioCtx = new AC();
+          const dest = recAudioCtx.createMediaStreamDestination();
+          let anyAud = false;
+          const pool = target === "stage" ? slots.filter(s => s.connected && !s.muted) : [slots[Number(target)]].filter(s => s && s.connected && !s.muted);
+          for (const s of pool) {
+            if (s.stream && s.stream.getAudioTracks().length > 0) {
+              recAudioCtx.createMediaStreamSource(s.stream).connect(dest); anyAud = true;
+            }
+          }
+          if (anyAud) dest.stream.getAudioTracks().forEach(t => mixed.addTrack(t));
+        } catch {}
+      }
+      const picked = pickRecorderMime();
+      recChunks = [];
+      recorder = picked.m ? new MediaRecorder(mixed, { mimeType: picked.m, videoBitsPerSecond: bps }) : new MediaRecorder(mixed);
+      recorder.ondataavailable = e => { if (e.data && e.data.size > 0) recChunks.push(e.data); };
+      recorder.onstop = () => {
+        cancelAnimationFrame(recRAF); clearInterval(recTimerInt);
+        if (recAudioCtx) { recAudioCtx.close().catch(() => {}); recAudioCtx = null; }
+        $("recBorder").classList.remove("show"); $("recBadge").classList.remove("show");
+        $("recStartBtn").textContent = "開始錄影";
+        const blob = new Blob(recChunks, { type: picked.m || "video/webm" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a"); a.href = url;
+        a.download = `${$("classNameInput").value || "class"}_${target}_${RW}p_${stampNow()}.${picked.ext}`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        showToast(`錄影已完成 (${RH}p .${picked.ext})`);
+      };
+      recorder.start(500);
+      recStartTs = Date.now();
+      $("recDrawer").classList.remove("open");
+      $("recBorder").classList.add("show"); $("recBadge").classList.add("show");
+      $("recStartBtn").textContent = "停止錄影並儲存";
+      $("recTimer").textContent = "00:00";
+      recTimerInt = setInterval(() => {
+        const sec = Math.floor((Date.now() - recStartTs) / 1000);
+        $("recTimer").textContent = `${pad2(Math.floor(sec / 60))}:${pad2(sec % 60)}`;
+      }, 500);
+    };
+
+    // Drawers & UI controls
+    $("recTabBtn").onclick = () => $("recDrawer").classList.toggle("open");
+    $("penTabBtn").onclick = () => $("penDrawer").classList.toggle("open");
+    const initClass = qs.get("class") || safeGetLS("cc_class", "六年甲班");
+    $("classNameInput").value = initClass;
+    safeSetLS("cc_class", initClass);
+    $("classNameInput").onchange = () => safeSetLS("cc_class", $("classNameInput").value.trim());
+    $("roomCodeText").textContent = roomCode;
+    safeSetLS("cc_room", roomCode);
+
+    function applyPresetUi(presetKey) {
+      stagePreset = PRESETS[presetKey] ? presetKey : "doc";
+      safeSetLS("cc_preset", stagePreset);
+      document.querySelectorAll("[data-preset]").forEach(b => b.classList.toggle("active", b.dataset.preset === stagePreset));
+      if (stagePreset === "quad") {
+        fixedFour = true; focusSlot = -1;
+        $("btnLayout4").classList.add("active"); $("btnLayoutAuto").classList.remove("active");
+      } else {
+        fixedFour = false;
+        $("btnLayoutAuto").classList.add("active"); $("btnLayout4").classList.remove("active");
+      }
+      updateLayout();
+      if ($("qrModal").classList.contains("show")) renderQrModal();
+    }
+    document.querySelectorAll("[data-preset]").forEach(b => {
+      b.onclick = () => {
+        applyPresetUi(b.dataset.preset);
+        showToast(`已切換情境：${PRESETS[stagePreset].label}`);
+      };
+    });
+
+    $("btnLanFast").classList.toggle("active", lanFastIce);
+    $("btnLanFast").onclick = () => {
+      lanFastIce = !lanFastIce;
+      safeSetLS("cc_lan_fast", lanFastIce ? "1" : "0");
+      $("btnLanFast").classList.toggle("active", lanFastIce);
+      showToast(lanFastIce ? "已啟用區網極速 ICE（內網配對最快）" : "已啟用標準 STUN（支援跨網段）");
+      initHostPeer();
+    };
+
+    $("btnNewRoom").onclick = () => {
+      roomCode = makeRoomCode(); safeSetLS("cc_room", roomCode);
+      $("roomCodeText").textContent = roomCode;
+      initHostPeer(); renderQrModal();
+    };
+    $("btnLayoutAuto").onclick = () => { fixedFour = false; $("btnLayoutAuto").classList.add("active"); $("btnLayout4").classList.remove("active"); updateLayout(); };
+    $("btnLayout4").onclick = () => { fixedFour = true; focusSlot = -1; $("btnLayout4").classList.add("active"); $("btnLayoutAuto").classList.remove("active"); updateLayout(); };
+    $("btnApproval").onclick = () => {
+      approvalMode = !approvalMode;
+      $("btnApproval").classList.toggle("warn-on", approvalMode);
+      $("btnApproval").textContent = `審核：${approvalMode ? "開" : "關"}`;
+    };
+    $("btnAutoMute").onclick = () => {
+      autoMuteFocus = !autoMuteFocus;
+      $("btnAutoMute").classList.toggle("active", autoMuteFocus);
+    };
+    $("btnHud").onclick = () => { document.body.classList.toggle("show-hud"); $("btnHud").classList.toggle("active"); };
+    $("btnTheme").onclick = () => document.body.classList.toggle("light");
+    $("btnDemo").onclick = toggleDemoFeeds;
+
+    const toggleFullscreen = () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+        document.body.classList.add("fullscreen-clean");
+      } else {
+        document.exitFullscreen().catch(() => {});
+        document.body.classList.remove("fullscreen-clean");
+      }
+      setTimeout(resizeInkCanvas, 120);
+    };
+    $("btnFs").onclick = toggleFullscreen;
+    $("exitFsBtn").onclick = toggleFullscreen;
+    document.addEventListener("fullscreenchange", () => {
+      if (!document.fullscreenElement) document.body.classList.remove("fullscreen-clean");
+      setTimeout(resizeInkCanvas, 100);
+    });
+    window.addEventListener("keydown", e => {
+      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+      if (e.key === "F11") { e.preventDefault(); toggleFullscreen(); }
+      if (e.ctrlKey && (e.key === "z" || e.key === "Z")) { strokes.pop(); renderStrokes(); }
+      if (["1", "2", "3", "4"].includes(e.key)) {
+        const idx = Number(e.key) - 1;
+        if (slots[idx].connected) toggleFocus(idx);
+      }
+      if (e.key === "0") { focusSlot = -1; updateLayout(); }
+      if (e.key === "m" || e.key === "M") {
+        const anyUnmuted = slots.some(s => s.connected && !s.muted);
+        slots.forEach(s => { if (s.connected) setSlotMute(s, anyUnmuted); });
+        showToast(anyUnmuted ? "已全部靜音" : "已解除全體靜音");
+      }
+    });
+
+    // QR Modal
+    function defaultBaseUrl() {
+      const saved = safeGetLS("cc_base_url", "");
+      if (saved) return saved;
+      if (location.protocol === "http:" || location.protocol === "https:") return location.origin + location.pathname;
+      return "https://yourname.github.io/classcast/classroom_stage.html";
+    }
+    function renderQrModal() {
+      const base = $("baseUrlInput").value.trim() || defaultBaseUrl();
+      const joinUrl = `${base}${base.includes("?") ? "&" : "?"}role=sender&room=${roomCode}&mode=${stagePreset}`;
+      $("qrPresetTag").textContent = `掃碼自動套用情境：${PRESETS[stagePreset].label}`;
+      $("joinUrlText").textContent = joinUrl;
+      drawQRToCanvas($("qrCanvas"), joinUrl, 240);
+      const warn = $("httpWarn");
+      if (!/^https:\/\//i.test(base) && !/^http:\/\/(localhost|127\.0\.0\.1)/i.test(base)) {
+        warn.style.display = "block";
+        warn.innerHTML = "<strong>提示：</strong>目前網址非 HTTPS；iPad／手機掃碼開啟後瀏覽器會封鎖相機權限。請將本檔改名 <code>index.html</code> 上傳免費 <strong>GitHub Pages</strong> 後，將 HTTPS 網址填入下方欄位。";
+      } else {
+        warn.style.display = "none";
+      }
+    }
+    $("baseUrlInput").value = defaultBaseUrl();
+    $("baseUrlInput").oninput = () => { safeSetLS("cc_base_url", $("baseUrlInput").value.trim()); renderQrModal(); };
+    $("btnQr").onclick = () => { $("qrModal").classList.add("show"); renderQrModal(); };
+    $("btnCloseQr").onclick = () => $("qrModal").classList.remove("show");
+    $("btnCopyJoin").onclick = () => {
+      navigator.clipboard.writeText($("joinUrlText").textContent).then(() => showToast("已複製傳送端連結"));
+    };
+    $("btnOpenSenderTab").onclick = () => { window.open($("joinUrlText").textContent, "_blank"); };
+    document.querySelectorAll("[data-mtab]").forEach(b => b.onclick = () => {
+      document.querySelectorAll("[data-mtab]").forEach(x => x.classList.remove("sel")); b.classList.add("sel");
+      $("mtabQr").style.display = b.dataset.mtab === "qr" ? "block" : "none";
+      $("mtabSdp").style.display = b.dataset.mtab === "sdp" ? "block" : "none";
+    });
+
+    // Manual SDP Host side (LAN-fast)
+    $("btnHostAcceptOffer").onclick = async () => {
+      const slot = findFreeSlot();
+      if (!slot) { showToast("4 槽位已滿"); return; }
+      let offer;
+      try { offer = JSON.parse($("hostOfferIn").value.trim()); } catch { showToast("Offer JSON 格式錯誤"); return; }
+      try {
+        const pc = new RTCPeerConnection(getIceConfig());
+        manualPc = pc;
+        pc.ontrack = e => {
+          if (e.streams && e.streams[0]) attachStreamToSlot(slot, e.streams[0], offer.senderName || "離線 SDP 裝置", { pc });
+        };
+        await pc.setRemoteDescription({ type: offer.type, sdp: offer.sdp });
+        const ans = await pc.createAnswer();
+        await pc.setLocalDescription(ans);
+        await new Promise(res => {
+          if (pc.iceGatheringState === "complete") return res();
+          const t = setTimeout(res, getIceWaitMs());
+          pc.addEventListener("icegatheringstatechange", () => { if (pc.iceGatheringState === "complete") { clearTimeout(t); res(); } });
+        });
+        $("hostAnswerOut").value = JSON.stringify({ type: pc.localDescription.type, sdp: pc.localDescription.sdp });
+        showToast("已產生 Answer JSON，請複製傳回傳送端");
+      } catch (err) {
+        showToast("建立 SDP 失敗：" + err.message);
+      }
+    };
+    $("btnCopyHostAnswer").onclick = () => {
+      navigator.clipboard.writeText($("hostAnswerOut").value).then(() => showToast("已複製 Answer JSON"));
+    };
+
+    resizeInkCanvas();
+    applyPresetUi(stagePreset);
+    initHostPeer();
+    return;
+  }
+
+  // ==========================================================
+  // 6. SENDER MODE (手機 / iPad / 筆電傳送端)
+  // ==========================================================
+  $("stageApp").style.display = "none";
+  $("senderApp").style.display = "block";
+  document.body.style.overflow = "auto";
+  if (isIOS()) $("iosHint").style.display = "block";
+  if (!window.isSecureContext) $("senderHttpWarn").style.display = "block";
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia)) {
+    $("btnScreen").disabled = true;
+    $("btnScreen").textContent = "此瀏覽器不支援螢幕分享（請改用後鏡頭）";
+  }
+  $("senderName").value = safeGetLS("cc_sender_name", isIOS() ? "iPad 實物投影" : "教師/學生裝置");
+  $("senderRoom").value = (qs.get("room") || safeGetLS("cc_last_room", "")).toUpperCase();
+  const initMode = qs.get("mode");
+  if (initMode && PRESETS[initMode]) $("senderPreset").value = initMode;
+
+  let localStream = null, senderPeer = null, activeCall = null, activeDc = null, manualSenderPc = null;
+  let torchOn = false, frozen = false, audioMuted = false;
+
+  const setStatus = txt => { $("senderStatus").textContent = txt; };
+  function getPreset() { return PRESETS[$("senderPreset").value] || PRESETS.doc; }
+  function applySenderEncoding(pc, preset) {
+    if (!pc || typeof pc.getSenders !== "function") return;
+    setTimeout(async () => {
+      try {
+        for (const sender of pc.getSenders()) {
+          if (sender.track && sender.track.kind === "video") {
+            const p = sender.getParameters ? sender.getParameters() : {};
+            if (!p.encodings || p.encodings.length === 0) p.encodings = [{}];
+            p.encodings[0].maxBitrate = preset.maxBitrate;
+            p.degradationPreference = preset.deg;
+            await sender.setParameters(p);
+          }
+        }
+      } catch {}
+    }, 600);
+  }
+  function updateSenderButtons(active) {
+    $("btnSenderStop").disabled = !active;
+    $("btnSenderMute").disabled = !(active && localStream && localStream.getAudioTracks().length > 0);
+    $("btnFreeze").disabled = !active;
+    let canTorch = false;
+    if (active && localStream) {
+      const vt = localStream.getVideoTracks()[0];
+      if (vt && vt.getCapabilities) { const cap = vt.getCapabilities(); canTorch = Boolean(cap && cap.torch); }
+    }
+    $("btnTorch").disabled = !canTorch;
+    $("btnTorch").textContent = canTorch ? (torchOn ? "補光燈：開" : "補光燈：關") : "補光燈（不支援）";
+  }
+  function stopSender() {
+    if (activeCall) { try { activeCall.close(); } catch {} activeCall = null; }
+    if (activeDc) { try { activeDc.close(); } catch {} activeDc = null; }
+    if (manualSenderPc) { try { manualSenderPc.close(); } catch {} manualSenderPc = null; }
+    if (localStream) { localStream.getTracks().forEach(t => { try { t.stop(); } catch {} }); localStream = null; }
+    $("senderPreview").srcObject = null; $("senderPreview").style.display = "none";
+    torchOn = false; frozen = false; audioMuted = false;
+    $("btnFreeze").textContent = "凍結畫面 (Space)"; $("btnSenderMute").textContent = "音訊：開";
+    updateSenderButtons(false); setStatus("已停止傳送");
+  }
+  async function connectPeerWithStream(stream) {
+    localStream = stream;
+    const preset = getPreset();
+    const vt = stream.getVideoTracks()[0];
+    if (vt && "contentHint" in vt) { try { vt.contentHint = preset.hint; } catch {} }
+    $("senderPreview").srcObject = stream; $("senderPreview").style.display = "block";
+    updateSenderButtons(true);
+    const room = $("senderRoom").value.trim().toUpperCase();
+    const name = $("senderName").value.trim() || "未命名裝置";
+    safeSetLS("cc_sender_name", name); safeSetLS("cc_last_room", room);
+    if (!room) { setStatus("已開啟預覽！請輸入房號或改用下方「離線手動 SDP」。"); return; }
+
+    setStatus(`正在以「${preset.label}」連線...`);
+    const ok = await loadPeerJS();
+    if (!ok) { setStatus("無法連線 PeerJS CDN，請展開下方「離線手動 SDP」配對。"); return; }
+    if (senderPeer) { try { senderPeer.destroy(); } catch {} }
+    senderPeer = new Peer({ config: getIceConfig() });
+    senderPeer.on("open", () => {
+      const hostId = `classcast-rj45-${room}`;
+      activeDc = senderPeer.connect(hostId);
+      activeDc.on("data", d => {
+        if (d.type === "waiting") setStatus("已送出請求，等待講台老師按「允許」...");
+        if (d.type === "approved") setStatus(`已上台投影！（槽位 ${d.slot}｜${preset.label}）`);
+        if (d.type === "rejected") { setStatus(`連線被婉拒：${d.reason || ""}`); stopSender(); }
+        if (d.type === "kicked") { setStatus(`已中斷：${d.reason || ""}`); stopSender(); }
+      });
+      setTimeout(() => {
+        if (!localStream || !senderPeer) return;
+        activeCall = senderPeer.call(hostId, localStream, { metadata: { name } });
+        applySenderEncoding(activeCall.peerConnection, preset);
+        setStatus("已送出影像串流，等待講台接收...");
+        activeCall.on("close", () => setStatus("講台已結束連線"));
+      }, 250);
+    });
+    senderPeer.on("error", err => setStatus("連線錯誤：" + (err.type || err.message)));
+    if (vt) vt.addEventListener("ended", () => stopSender());
+  }
+  async function startCamera(facing) {
+    stopSender();
+    if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) {
+      setStatus("無法存取相機（請確認使用 HTTPS 網址開啟）。"); return;
+    }
+    const r = getPreset();
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: facing }, width: { ideal: r.w }, height: { ideal: r.h }, frameRate: { ideal: r.fps } },
+        audio: true
+      });
+      await connectPeerWithStream(s);
+    } catch (e) {
+      try {
+        const s2 = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing }, audio: false });
+        await connectPeerWithStream(s2);
+      } catch (e2) { setStatus("開啟鏡頭失敗：" + e2.message); }
+    }
+  }
+  async function startScreen() {
+    stopSender();
+    const r = getPreset();
+    try {
+      const s = await navigator.mediaDevices.getDisplayMedia({
+        video: { width: { ideal: r.w }, height: { ideal: r.h }, frameRate: { ideal: r.fps } },
+        audio: true
+      });
+      await connectPeerWithStream(s);
+    } catch (e) { setStatus("取消或無法分享螢幕：" + e.message); }
+  }
+  $("btnCamBack").onclick = () => startCamera("environment");
+  $("btnCamFront").onclick = () => startCamera("user");
+  $("btnScreen").onclick = startScreen;
+  $("btnSenderStop").onclick = stopSender;
+  function toggleFreeze() {
+    if (!localStream) return;
+    const vt = localStream.getVideoTracks()[0]; if (!vt) return;
+    frozen = !frozen; vt.enabled = !frozen;
+    $("btnFreeze").textContent = frozen ? "恢復畫面 (Space)" : "凍結畫面 (Space)";
+    setStatus(frozen ? "畫面已凍結（方便移動課本）" : "投影中");
+  }
+  $("btnFreeze").onclick = toggleFreeze;
+  window.addEventListener("keydown", e => {
+    if (e.code === "Space" && localStream && (!e.target || (e.target.tagName !== "INPUT" && e.target.tagName !== "TEXTAREA"))) {
+      e.preventDefault(); toggleFreeze();
+    }
+  });
+  $("btnSenderMute").onclick = () => {
+    if (!localStream) return;
+    audioMuted = !audioMuted;
+    localStream.getAudioTracks().forEach(t => { t.enabled = !audioMuted; });
+    $("btnSenderMute").textContent = audioMuted ? "音訊：靜音" : "音訊：開";
+  };
+  $("btnTorch").onclick = async () => {
+    if (!localStream) return;
+    const vt = localStream.getVideoTracks()[0]; if (!vt) return;
+    try {
+      torchOn = !torchOn;
+      await vt.applyConstraints({ advanced: [{ torch: torchOn }] });
+      $("btnTorch").textContent = torchOn ? "補光燈：開" : "補光燈：關";
+    } catch { showToast("此裝置不支援網頁控制補光燈"); }
+  };
+  $("btnSenderGenOffer").onclick = async () => {
+    if (!localStream) { setStatus("請先開啟後鏡頭或分享螢幕再產生 Offer"); return; }
+    try {
+      const pc = new RTCPeerConnection(getIceConfig());
+      manualSenderPc = pc;
+      localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
+      applySenderEncoding(pc, getPreset());
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      await new Promise(res => {
+        if (pc.iceGatheringState === "complete") return res();
+        const t = setTimeout(res, getIceWaitMs());
+        pc.addEventListener("icegatheringstatechange", () => { if (pc.iceGatheringState === "complete") { clearTimeout(t); res(); } });
+      });
+      $("senderOfferOut").value = JSON.stringify({
+        type: pc.localDescription.type, sdp: pc.localDescription.sdp,
+        senderName: $("senderName").value.trim() || "離線裝置"
+      });
+      setStatus("已產生 Offer JSON，請複製貼到大屏「離線手動 SDP」");
+    } catch (e) { setStatus("產生 Offer 失敗：" + e.message); }
+  };
+  $("btnSenderApplyAnswer").onclick = async () => {
+    if (!manualSenderPc) { setStatus("請先按「產生 Offer JSON」"); return; }
+    try {
+      const ans = JSON.parse($("senderAnswerIn").value.trim());
+      await manualSenderPc.setRemoteDescription({ type: ans.type, sdp: ans.sdp });
+      setStatus("已套用 Answer！WebRTC 區網直連建立中...");
+    } catch (e) { setStatus("套用 Answer 失敗：" + e.message); }
+  };
+})();
+</script>
+</body>
+</html>
